@@ -68,7 +68,7 @@ fn file_name(path: &str) -> &str {
     path.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or("effectcraft-output")
 }
 
-fn mime(name: &str) -> &'static str {
+pub(crate) fn mime(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
@@ -82,8 +82,24 @@ fn mime(name: &str) -> &'static str {
     }
 }
 
-/// Offer `data` as a download named `name`.
+thread_local! {
+    /// The OneOS host, when it hosts the editor: what a download would have been goes to it as a save.
+    static HOST: std::cell::RefCell<Option<crate::oneos::Link>> = const { std::cell::RefCell::new(None) };
+}
+
+pub(crate) fn set_host(link: crate::oneos::Link) {
+    HOST.with(|h| *h.borrow_mut() = Some(link));
+}
+
+pub(crate) fn host() -> Option<crate::oneos::Link> {
+    HOST.with(|h| h.borrow().clone())
+}
+
+/// Offer `data` as a download named `name` (to the OneOS host as a save, when it hosts the editor).
 pub fn download(name: &str, data: &[u8]) -> Result<(), JsValue> {
+    if let Some(link) = host() {
+        return link.post_save(name, data).map_err(|e| JsValue::from_str(&e));
+    }
     let doc = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
     let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(data));
     let bag = web_sys::BlobPropertyBag::new();

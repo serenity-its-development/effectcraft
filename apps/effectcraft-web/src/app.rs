@@ -129,6 +129,9 @@ impl eframe::App for WebApp {
         api::poll_replies();
         // Render Queue outputs written this frame (here or by a worker) → downloads.
         files::flush_downloads();
+        if let Some(link) = files::host() {
+            link.post_dirty(self.app.session.is_dirty());
+        }
         // The user's own work after a demo start is worth keeping too: turn the snapshot on.
         if self.demo_start && (self.app.session.path.is_some() || self.app.session.is_dirty()) {
             self.demo_start = false;
@@ -245,9 +248,23 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
     let browser = navigator.iter().flat_map(|n| n.languages().iter().filter_map(|v| v.as_string()).collect::<Vec<_>>());
     effectcraft_ui_egui::i18n::set_system_locales(query_value("lang"), browser.collect());
     let doc = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
-    let canvas: web_sys::HtmlCanvasElement = doc.get_element_by_id(&canvas_id).ok_or("no canvas")?.dyn_into()?;
+    let canvas = crate::carrier::canvas(&canvas_id).ok_or("no canvas")?;
     install_canvas_shortcuts(&canvas);
-    let empty = query_flag("empty");
+    // OneOS hosts the editor (`__craftHost`): the host sends the file to edit and takes what is saved, so the page opens
+    // empty (no demo, nothing restored or kept from an earlier visit).
+    let link = crate::oneos::Link::new(crate::oneos::Spec { app: "effect", default_name: "Untitled.ecproj", max_open_bytes: 512 << 20, mime: files::mime });
+    if let Some(link) = &link {
+        files::set_host(link.clone());
+        link.listen(
+            |name, bytes| {
+                let path = files::path_for(&name);
+                files::put(&path, bytes.to_vec().into());
+                post(move |app| open_or_import(app, vec![path]));
+            },
+            |line| post(move |app| app.ui.status = line),
+        );
+    }
+    let empty = query_flag("empty") || link.is_some();
     let home = query_flag("home");
     // Browser storage: settings, recent projects, imported media, saved projects, auto-saves and
     // the last session come back.
@@ -272,7 +289,8 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
     diskcache::init();
     storage::refresh();
     let runner = eframe::WebRunner::new();
-    runner
+    crate::carrier::keep(&runner);
+    let started = runner
         .start(
             canvas,
             eframe::WebOptions::default(),
@@ -338,7 +356,15 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
                 Ok(Box::new(WebApp { app, persist: keep_session, demo_start: !empty && !keep_session, document_title: String::new() }))
             }),
         )
-        .await?;
+        .await;
+    // Ready only once the runner is up: starting can still fail after the app is made.
+    if let Some(link) = &link {
+        match &started {
+            Ok(()) => link.post_ready(),
+            Err(e) => link.post_failed(&e.as_string().unwrap_or_else(|| format!("{e:?}"))),
+        }
+    }
+    started?;
     // Hide the loading message once the app runs.
     if let Some(el) = doc.get_element_by_id("loading") {
         el.remove();

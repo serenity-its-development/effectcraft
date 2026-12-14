@@ -34,6 +34,8 @@ pub mod audio;
 #[cfg(target_arch = "wasm32")]
 pub mod browse;
 #[cfg(target_arch = "wasm32")]
+mod carrier;
+#[cfg(target_arch = "wasm32")]
 pub mod config_file;
 #[cfg(target_arch = "wasm32")]
 pub mod diskcache;
@@ -41,6 +43,8 @@ pub mod diskcache;
 pub mod files;
 #[cfg(target_arch = "wasm32")]
 pub mod frames;
+#[cfg(target_arch = "wasm32")]
+mod oneos;
 #[cfg(target_arch = "wasm32")]
 pub mod persist;
 #[cfg(target_arch = "wasm32")]
