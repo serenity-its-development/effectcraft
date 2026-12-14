@@ -1,2 +1,33 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# OneOS: the storytold git sources are read from our forks under serenity-its-development at the same pinned revisions (cargo
+# source replacement), so a --locked build never reaches that third party.
+[source.storytold-1]
+git = "https://github.com/storytold/craft-libs"
+rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0"
+replace-with = "oneos-1"
+[source.oneos-1]
+git = "https://github.com/serenity-its-development/craft-libs"
+rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0"
+[source.storytold-2]
+git = "https://github.com/storytold/craft-libs"
+rev = "ca1b5e2edb8568335c6c14f390307bd5beae8238"
+replace-with = "oneos-2"
+[source.oneos-2]
+git = "https://github.com/serenity-its-development/craft-libs"
+rev = "ca1b5e2edb8568335c6c14f390307bd5beae8238"
+[source.storytold-3]
+git = "https://github.com/storytold/filmcraft"
+rev = "d5ead4ba1ee2f1cd13cb86a4239aee2730a3d9f5"
+replace-with = "oneos-3"
+[source.oneos-3]
+git = "https://github.com/serenity-its-development/filmcraft"
+rev = "d5ead4ba1ee2f1cd13cb86a4239aee2730a3d9f5"
+[source.storytold-4]
+git = "https://github.com/storytold/winit.git"
+rev = "a517b3846ee8457d84ee4975110bfda6797c44dc"
+replace-with = "oneos-4"
+[source.oneos-4]
+git = "https://github.com/serenity-its-development/winit.git"
+rev = "a517b3846ee8457d84ee4975110bfda6797c44dc"
